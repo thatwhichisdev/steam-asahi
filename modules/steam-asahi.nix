@@ -9,8 +9,7 @@ let
   cfg = config.programs.steam-asahi;
 
   defaultPackage = pkgs.callPackage ../pkgs/steam-asahi {
-    gpuMode = cfg.gpuMode;
-    extraLibraries = cfg.extraLibraries;
+    inherit (cfg) gpuMode extraLibraries;
   };
 in
 {
@@ -21,7 +20,9 @@ in
       type = lib.types.package;
       default = defaultPackage;
       defaultText = lib.literalExpression ''
-        pkgs.callPackage <steam-asahi>/pkgs/steam-asahi { }
+        pkgs.callPackage <steam-asahi>/pkgs/steam-asahi {
+          inherit (config.programs.steam-asahi) gpuMode extraLibraries;
+        }
       '';
       description = "The steam-asahi package to install.";
     };
@@ -38,11 +39,7 @@ in
     extraLibraries = lib.mkOption {
       type = lib.types.listOf lib.types.package;
       default = [ ];
-      example = lib.literalExpression ''
-        with pkgs; [
-          libnotify
-        ]
-      '';
+      example = lib.literalExpression "[ pkgs.libnotify ]";
       description = ''
         Additional native ARM64 host libraries made available to Steam
         through nix-ld and the default package's FHS environment.
@@ -62,7 +59,7 @@ in
       default = "drm";
 
       description = ''
-        GPU virtualization mode used by muvm.
+        GPU virtualization mode passed to muvm by the default package.
       '';
     };
   };
@@ -82,17 +79,10 @@ in
       pkgs.muvm
     ];
 
-    # Required for accelerated Asahi graphics.
     hardware.graphics.enable = true;
-
-    # Steam controller and other Steam hardware udev rules.
     hardware.steam-hardware.enable = true;
 
-    # Valve's binaries use conventional Linux ELF interpreter paths.
-    #
-    # Keep this list limited to host libraries. Steam's own runtime must
-    # provide its bundled libraries first; injecting alternatives for those
-    # libraries can cause ABI mismatches.
+    # Keep Valve's bundled libraries ahead of the host libraries in the launcher.
     programs.nix-ld = {
       enable = true;
 

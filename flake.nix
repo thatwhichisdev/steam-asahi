@@ -1,9 +1,7 @@
 {
   description = "Native ARM64 Steam for NixOS on Apple Silicon / Asahi Linux";
 
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
-  };
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
   outputs =
     { nixpkgs, ... }:
@@ -12,6 +10,14 @@
       pkgs = nixpkgs.legacyPackages.${system};
 
       steam-asahi = pkgs.callPackage ./pkgs/steam-asahi { };
+
+      app = {
+        type = "app";
+        program = nixpkgs.lib.getExe steam-asahi;
+        meta.description = steam-asahi.meta.description;
+      };
+
+      guest = steam-asahi.guestEnv.fhsenv;
 
       moduleConfig =
         (nixpkgs.lib.nixosSystem {
@@ -37,17 +43,8 @@
       };
 
       apps.${system} = {
-        steam-asahi = {
-          type = "app";
-          program = nixpkgs.lib.getExe steam-asahi;
-          meta.description = steam-asahi.meta.description;
-        };
-
-        default = {
-          type = "app";
-          program = nixpkgs.lib.getExe steam-asahi;
-          meta.description = steam-asahi.meta.description;
-        };
+        steam-asahi = app;
+        default = app;
       };
 
       nixosModules = rec {
@@ -58,11 +55,12 @@
       checks.${system} = {
         inherit steam-asahi;
         guest-layout = pkgs.runCommand "steam-asahi-guest-layout-check" { } ''
-          test -x ${steam-asahi.guestEnv.fhsenv}/usr/bin/true
-          test -x ${steam-asahi.guestEnv.fhsenv}/usr/bin/sh
-          test -e ${steam-asahi.guestEnv.fhsenv}/usr/lib64/libGL.so.1
-          test -e ${steam-asahi.guestEnv.fhsenv}/usr/lib64/libvulkan.so.1
-          test -x ${steam-asahi.guestEnv.fhsenv}/usr/sbin/ldconfig
+          for tool in true sh lsof taskset xdg-user-dir; do
+            test -x "${guest}/usr/bin/$tool"
+          done
+          test -e ${guest}/usr/lib64/libGL.so.1
+          test -e ${guest}/usr/lib64/libvulkan.so.1
+          test -x ${guest}/usr/sbin/ldconfig
           touch "$out"
         '';
         # flake check only checks that nixosModules are functions/attribute sets.
